@@ -1,0 +1,120 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --maroon: #4a1024;
+  --cream: #fff5e1;
+  --gold: #d9a441;
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background-color: #fff5e1;
+  color: var(--maroon);
+  font-family: 'Atkinson Hyperlegible', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+svg.pixel { shape-rendering: crispEdges; image-rendering: pixelated; }
+button { font-family: inherit; }
+:focus-visible { outline: 3px solid #4a1024; outline-offset: 2px; border-radius: 8px; }
+
+@layer components {
+  /* Parchment panel with a thick maroon frame and an inner brass line (Victorian border) */
+  .panel {
+    position: relative;
+    background-color: #fff5e1;
+    background-image:
+      radial-gradient(rgba(139, 90, 43, 0.09) 1px, transparent 1px),
+      radial-gradient(rgba(139, 90, 43, 0.06) 1px, transparent 1px);
+    background-size: 6px 6px, 11px 11px;
+    background-position: 0 0, 3px 4px;
+    border: 3px solid var(--maroon);
+    border-radius: 18px;
+    box-shadow: inset 0 0 0 3px #fff5e1, inset 0 0 0 4px var(--gold), 0 4px 0 var(--maroon);
+  }
+  .panel-flat { box-shadow: inset 0 0 0 3px #fff5e1, inset 0 0 0 4px var(--gold); }
+  .panel-title {
+    margin: 0 -3px;
+    padding: 12px 16px;
+    background: #f5e6c8;
+    border-bottom: 3px solid var(--maroon);
+    border-radius: 15px 15px 0 0;
+    text-align: center;
+    font-weight: 700;
+  }
+
+  /* Chunky arcade buttons with a hard bottom shadow */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 44px; padding: 8px 16px;
+    border: 3px solid var(--maroon); border-radius: 14px;
+    font-weight: 700; color: var(--maroon);
+    background: #fff5e1;
+    box-shadow: 0 4px 0 var(--maroon);
+    transition: transform 0.08s steps(2), box-shadow 0.08s steps(2), filter 0.1s;
+    cursor: pointer; user-select: none;
+  }
+  .btn:hover:not(:disabled) { filter: brightness(1.05); }
+  .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--maroon); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-coral { background: #ee4d63; color: #fff5e1; }
+  .btn-gold { background: #ffc24b; }
+  .btn-mint { background: #a6ddb0; }
+  .btn-sm { min-height: 40px; padding: 4px 12px; font-size: 0.9rem; border-radius: 12px; box-shadow: 0 3px 0 var(--maroon); }
+  .btn-round { width: 48px; height: 48px; padding: 0; border-radius: 9999px; background: #fff5e1; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 2px 10px; min-height: 28px;
+    border: 2px solid var(--maroon); border-radius: 9999px;
+    font-size: 0.82rem; font-weight: 700; background: #fff5e1;
+  }
+  .label-pixel { font-family: 'Silkscreen', monospace; letter-spacing: 0.04em; text-transform: uppercase; }
+
+  /* Header: stacked, curved bands like the reference */
+  .header-bands {
+    background: #ee4d63;
+    border-bottom-left-radius: 44px; border-bottom-right-radius: 44px;
+    box-shadow: 0 6px 0 #c93550, 0 12px 0 #8f2040, 0 15px 0 var(--maroon);
+  }
+  .bar-seg {
+    background-image: repeating-linear-gradient(90deg, transparent 0 9px, rgba(74, 16, 36, 0.28) 9px 11px);
+  }
+  .brass-trim {
+    background-image: linear-gradient(45deg, #d9a441 25%, transparent 25%, transparent 75%, #d9a441 75%),
+      linear-gradient(45deg, #d9a441 25%, #fff5e1 25%, #fff5e1 75%, #d9a441 75%);
+    background-size: 12px 12px; background-position: 0 0, 6px 6px;
+  }
+}
+
+/* ---------- Animations (stepped, to keep the pixel feel) ---------- */
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.bob { animation: bob 1.2s steps(2) infinite; }
+.bob-slow { animation: bob 1.8s steps(2) infinite; }
+@keyframes pop { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.08); } 100% { transform: scale(1); opacity: 1; } }
+.pop { animation: pop 0.28s steps(5) both; }
+@keyframes slidein { from { transform: translateY(-24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.slidein { animation: slidein 0.3s steps(5) both; }
+@keyframes spark {
+  0% { transform: translate(0, 0) scale(1); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.4); opacity: 0; }
+}
+.spark { position: absolute; width: 8px; height: 8px; animation: spark 0.9s steps(9) forwards; }
+@keyframes floatup { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-90px); opacity: 0; } }
+.floatup { animation: floatup 1.3s steps(13) forwards; }
+@keyframes flyto { 0% { transform: translate(0, 0) scale(1); opacity: 1; } 100% { transform: translate(var(--tx), var(--ty)) scale(0.5); opacity: 0.2; } }
+.flyto { animation: flyto 0.9s ease-in forwards; }
+@keyframes sandfall { 0% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -4; } }
+.sandfall { animation: sandfall 0.3s linear infinite; }
+@keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+.shake { animation: shake 0.25s steps(4); }
+
+/* Calm mode and OS-level reduced motion: no continuous movement, no particles */
+.calm .bob, .calm .bob-slow, .calm .sandfall { animation: none; }
+.calm .spark { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .bob, .bob-slow, .sandfall, .pop, .slidein { animation: none; }
+  .spark { display: none; }
+}
