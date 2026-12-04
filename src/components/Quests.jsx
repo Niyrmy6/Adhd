@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Crosshair, ListTree, Plus, Sparkles, Trash2, Check, X } from 'lucide-react';
+import { Camera, ChevronDown, ChevronUp, Crosshair, ListTree, Plus, Sparkles, Trash2, Check, X } from 'lucide-react';
 import { STEP_REWARD, TIERS, TIER_ORDER } from '../lib/data';
 import { RewardChips, TierBadge } from './ui';
 
@@ -127,9 +127,10 @@ function TaskCard({ task, api, onComplete, onStep, onFocus }) {
           onClick={(e) => onComplete(task.id, posOf(e))}
           className="w-12 h-12 shrink-0 rounded-xl border-[3px] border-maroon grid place-items-center shadow-[0_3px_0_#4A1024] active:translate-y-0.5 transition-transform hover:brightness-105"
           style={{ background: tier.color }}
-          aria-label={`Complete quest: ${task.title}`} title="Claim victory"
+          aria-label={`${task.proof ? 'Show proof and complete' : 'Complete'} quest: ${task.title}`}
+          title={task.proof ? 'Show photo proof to claim victory' : 'Claim victory'}
         >
-          <Check size={26} strokeWidth={4} className="opacity-60" />
+          {task.proof ? <Camera size={24} strokeWidth={3} className="opacity-70" /> : <Check size={26} strokeWidth={4} className="opacity-60" />}
         </button>
         <div className="flex-1 min-w-0">
           <p className="text-lg font-bold leading-snug break-words">{task.title}</p>
@@ -137,6 +138,7 @@ function TaskCard({ task, api, onComplete, onStep, onFocus }) {
             <TierBadge tier={task.tier} onClick={() => api.setTier(task.id, nextTier)} />
             <RewardChips xp={tier.xp} gold={tier.gold} />
             {task.steps.length > 0 && <span className="chip" style={{ background: '#D9F0FF' }}><ListTree size={12} /> {done}/{task.steps.length}</span>}
+            {task.proof && <span className="chip" style={{ background: '#E8DDF7' }}><Camera size={12} strokeWidth={3} /> Proof required</span>}
           </div>
         </div>
       </div>
@@ -145,6 +147,9 @@ function TaskCard({ task, api, onComplete, onStep, onFocus }) {
         <button className="btn btn-sm" onClick={() => onFocus(task.id)}><Crosshair size={16} strokeWidth={3} /> Focus</button>
         <button className="btn btn-sm" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
           <ListTree size={16} strokeWidth={3} /> Break down {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        </button>
+        <button className={`btn btn-sm ${task.proof ? 'btn-gold' : ''}`} onClick={() => api.toggleProof(task.id)} aria-pressed={!!task.proof} title="Require a photo before this quest pays out">
+          <Camera size={16} strokeWidth={3} /> Proof {task.proof ? 'on' : 'off'}
         </button>
         <button className="btn btn-sm !px-3 ml-auto" onClick={() => api.deleteTask(task.id)} aria-label={`Delete quest: ${task.title}`}><Trash2 size={16} strokeWidth={3} /></button>
       </div>

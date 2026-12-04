@@ -12,7 +12,7 @@ export function shade(hex, amt) {
   return '#' + ch.map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
-function canvas() {
+export function canvas() {
   const m = new Map();
   return {
     m,

@@ -127,7 +127,7 @@ export const STEP_TEMPLATE = [
 
 /* ---------- Initial, pre-loaded save ---------- */
 const mkTask = (title, tier, extra = {}) => ({
-  id: uid(), title, tier, done: false, createdAt: Date.now(), steps: [], ...extra,
+  id: uid(), title, tier, done: false, createdAt: Date.now(), steps: [], proof: false, ...extra,
 });
 const mkSteps = (arr) => arr.map((text) => ({ id: uid(), text, done: false, rewarded: false }));
 
@@ -148,7 +148,7 @@ function seedHistory() {
 export function initialState() {
   const today = dayKey();
   return {
-    version: 1,
+    version: 2,
     onboarded: false,
     day: today,
     hero: {
@@ -165,11 +165,12 @@ export function initialState() {
       mkTask('Answer the Duchess’s pending letters (emails)', 'skirmish'),
       mkTask('Tidy the study desk', 'skirmish'),
       mkTask('Draft the Annual Report for the War Office', 'boss', {
+        proof: true,
         steps: mkSteps([
           'Gather the figures', 'Sketch a rough outline', 'Write the opening paragraph', 'Review and send it off',
         ]),
       }),
-      mkTask('Prepare supper provisions', 'campaign'),
+      mkTask('Prepare supper provisions', 'campaign', { proof: true }),
       mkTask('Telephone the physician: book that appointment', 'skirmish'),
       mkTask('Study one chapter for the Royal Academy exam', 'campaign'),
       mkTask('Ten-minute stroll through Hyde Park', 'skirmish'),
@@ -181,6 +182,123 @@ export function initialState() {
       { id: uid(), name: 'Dessert, no questions asked', cost: 80 },
     ],
     redeemed: [],
-    settings: { sound: true, calm: false, focusMinutes: 25 },
+    stats: { tasksDone: 8 },
+    warLog: [
+      {
+        id: uid(), taskId: null, title: 'Deliver the dispatches to Whitehall', tier: 'campaign',
+        t: Date.now() - 86400000 - 5400000, xp: 40, gold: 25, hasImage: false, sample: true,
+      },
+    ],
+    shield: initialShield(),
+    settings: { sound: true, calm: false, focusMinutes: 25, proofTiers: ['boss'] },
   };
 }
+
+export function initialShield() {
+  return {
+    enabled: true,
+    goalType: 'quests',
+    goalValue: 3,
+    apps: APP_PRESETS.slice(0, 4).map((a) => ({ ...a, id: uid() })),
+    tabGuard: true,
+    lockDuringFocus: true,
+    liftedDay: null,
+    passes: { day: null, used: 0, until: 0 },
+    leaves: [],
+  };
+}
+
+/* ---------- World / Kingdom ---------- */
+export const STAGES = [
+  { lvl: 1, name: 'Canvas Encampment', blurb: 'Striped tents and a lot of optimism.' },
+  { lvl: 3, name: 'Timber Garrison', blurb: 'Sturdy halls with lit windows.' },
+  { lvl: 5, name: 'Stone Fortress', blurb: 'Grey stone, slate roofs and flags.' },
+  { lvl: 8, name: 'Royal Citadel', blurb: 'Gold trim and banners on every wall.' },
+];
+export const stageFor = (level) => STAGES.reduce((s, st, i) => (level >= st.lvl ? i : s), 0);
+export const TERRITORIES = [
+  { id: 'harbour', name: 'The Harbour', lvl: 3, blurb: 'Supply ships arrive with the tide. The lighthouse keeps watch.' },
+  { id: 'clock', name: 'Clocktower Quarter', lvl: 5, blurb: 'The great clock reminds everyone that small steps add up.' },
+  { id: 'palace', name: 'Royal Palace', lvl: 8, blurb: 'Her Majesty has heard of your campaign. Splendid!' },
+];
+export const MAX_TORCHES = 4;
+export const MAX_ALLIES = 6;
+export const VICTORIES_PER_ALLY = 3;
+
+/* ---------- Focus Shield ---------- */
+export const APP_CATEGORIES = {
+  social: { label: 'Social', color: '#F59BB8' },
+  video: { label: 'Video', color: '#EE4D63' },
+  games: { label: 'Games', color: '#B9A0E0' },
+  news: { label: 'News', color: '#8FD3F4' },
+  shopping: { label: 'Shopping', color: '#FFC24B' },
+  other: { label: 'Other', color: '#A6DDB0' },
+};
+// `target` is what a native blocker would match: an Android package, an iOS selection, or a web domain.
+export const APP_PRESETS = [
+  { name: 'Social Media', category: 'social', target: 'instagram.com, facebook.com' },
+  { name: 'YouTube', category: 'video', target: 'youtube.com' },
+  { name: 'Mobile Games', category: 'games', target: 'games' },
+  { name: 'Short Videos', category: 'video', target: 'tiktok.com' },
+  { name: 'Reddit', category: 'social', target: 'reddit.com' },
+  { name: 'News Feeds', category: 'news', target: 'news' },
+  { name: 'Online Shops', category: 'shopping', target: 'amazon.com' },
+  { name: 'X / Twitter', category: 'social', target: 'x.com' },
+];
+export const SHIELD_GOALS = {
+  quests: { label: 'Complete daily quests', unit: 'quests', step: 1, min: 1, max: 10 },
+  gold: { label: 'Earn gold today', unit: 'gold', step: 10, min: 10, max: 500 },
+  xp: { label: 'Earn XP today', unit: 'XP', step: 25, min: 25, max: 600 },
+};
+export const PASS = { cost: 25, minutes: 10, perDay: 2 };
+
+export function todayTotals(history, day = dayKey()) {
+  const t = { quests: 0, gold: 0, xp: 0, steps: 0, focus: 0 };
+  history.forEach((h) => {
+    if (dayKey(h.t) !== day) return;
+    t.gold += h.gold;
+    t.xp += h.xp;
+    t.focus += h.minutes || 0;
+    if (h.kind === 'task') t.quests += 1;
+    if (h.kind === 'step') t.steps += 1;
+  });
+  return t;
+}
+
+/** Everything the UI needs to know about today's lockdown. */
+export function shieldStatus(g, now = Date.now()) {
+  const sh = g.shield;
+  const totals = todayTotals(g.history);
+  const progress = totals[sh.goalType] || 0;
+  const met = progress >= sh.goalValue;
+  const today = dayKey(now);
+  const passUsed = sh.passes.day === today ? sh.passes.used : 0;
+  const passActive = sh.passes.until > now;
+  const leavesToday = sh.leaves.filter((l) => dayKey(l.t) === today);
+  return {
+    enabled: sh.enabled,
+    progress, goal: sh.goalValue, met, passActive, passUntil: sh.passes.until,
+    passesLeft: Math.max(0, PASS.perDay - passUsed),
+    locked: sh.enabled && !met && !passActive,
+    leavesToday: leavesToday.length,
+    awayMs: leavesToday.reduce((a, l) => a + l.ms, 0),
+  };
+}
+
+export const msToMidnight = (now = Date.now()) => {
+  const d = new Date(now);
+  d.setHours(24, 0, 0, 0);
+  return d.getTime() - now;
+};
+export const fmtDuration = (ms) => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const p = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${p(m)}:${p(sec)}` : `${p(m)}:${p(sec)}`;
+};
+export const fmtAway = (ms) => {
+  const s = Math.round(ms / 1000);
+  return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`;
+};
