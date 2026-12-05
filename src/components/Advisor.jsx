@@ -4,7 +4,7 @@ import {
   Camera, Plus, Send, Settings, Sparkles, Trash2, X, ArrowLeft, Wand2,
 } from 'lucide-react';
 import { TIERS, TIER_ORDER } from '../lib/data';
-import { PROVIDERS, apiKeyStore, askQuartermaster, isLlmReady } from '../agent';
+import { DEFAULT_PROVIDER, PROVIDERS, apiKeyStore, askQuartermaster, isLlmReady, modelFor } from '../agent';
 import { Avatar, RewardChips, TierBadge } from './ui';
 
 export const STARTERS = [
@@ -246,6 +246,7 @@ function AdvisorSettings({ config, onSave, onBack }) {
   const [key, setKey] = useState(apiKeyStore.get());
   const [show, setShow] = useState(false);
   const [test, setTest] = useState(null);
+  const [advanced, setAdvanced] = useState(!!config.endpoint || (config.provider !== DEFAULT_PROVIDER));
   const p = PROVIDERS[c.provider] || PROVIDERS.openai;
   const set = (patch) => setC((old) => ({ ...old, ...patch }));
 
@@ -275,29 +276,49 @@ function AdvisorSettings({ config, onSave, onBack }) {
 
       {c.mode === 'llm' && (
         <div className="space-y-3">
-          <label className="block text-sm font-bold">Provider
-            <select value={c.provider} onChange={(e) => set({ provider: e.target.value })} className="mt-1 w-full h-11 px-3 rounded-lg border-[3px] border-maroon bg-white/70 font-normal">
-              {Object.entries(PROVIDERS).map(([id, pr]) => <option key={id} value={id}>{pr.label}</option>)}
-            </select>
-          </label>
-          <label className="block text-sm font-bold">Model
-            <input value={c.model} onChange={(e) => set({ model: e.target.value.trim() })} placeholder={p.modelHint} className="mt-1 w-full h-11 px-3 rounded-lg border-[3px] border-maroon bg-white/70 font-normal" autoComplete="off" spellCheck={false} />
-          </label>
-          <label className="block text-sm font-bold">Endpoint (optional)
-            <input value={c.endpoint} onChange={(e) => set({ endpoint: e.target.value.trim() })} placeholder={p.endpoint} className="mt-1 w-full h-11 px-3 rounded-lg border-[3px] border-maroon bg-white/70 font-normal" autoComplete="off" spellCheck={false} />
-            <span className="block text-xs font-normal opacity-70 mt-1">Leave empty for the provider default, or use a proxy URL, OpenRouter, or a local Ollama server.</span>
-          </label>
-          <label className="block text-sm font-bold">API key
+          {c.provider === 'groq' && (
+            <div className="rounded-xl border-[3px] border-maroon bg-mint/60 p-3 space-y-2">
+              <p className="font-bold flex items-center gap-1.5"><Sparkles size={16} strokeWidth={3} /> Free AI: Groq · {PROVIDERS.groq.model}</p>
+              <p className="text-sm">A strong open model, very fast, and free: no card needed, about 1,000 requests a day. You only need a free key:</p>
+              <ol className="text-sm space-y-1 list-decimal pl-5">
+                <li>Open <a href={PROVIDERS.groq.keyUrl} target="_blank" rel="noopener noreferrer" className="font-bold underline">console.groq.com/keys</a> and sign in (Google, GitHub or email).</li>
+                <li>Press <b>Create API Key</b> and copy it.</li>
+                <li>Paste it below and press <b>Save settings</b>.</li>
+              </ol>
+              <p className="text-xs opacity-80">Your messages and quest titles are sent to Groq to get a reply. Avoid pasting private details.</p>
+            </div>
+          )}
+          <label className="block text-sm font-bold">{c.provider === 'groq' ? 'Your free Groq API key' : 'API key'}
             <span className="mt-1 flex gap-2">
-              <input type={show ? 'text' : 'password'} value={key} onChange={(e) => setKey(e.target.value)} placeholder="Not needed for a proxy or local server" className="flex-1 min-w-0 h-11 px-3 rounded-lg border-[3px] border-maroon bg-white/70 font-normal" autoComplete="off" spellCheck={false} />
+              <input type={show ? 'text' : 'password'} value={key} onChange={(e) => setKey(e.target.value)} placeholder={c.provider === 'groq' && !c.endpoint ? 'Paste your Groq key here' : 'Not needed for a proxy or local server'} className="flex-1 min-w-0 h-11 px-3 rounded-lg border-[3px] border-maroon bg-white/70 font-normal" autoComplete="off" spellCheck={false} />
               <button type="button" className="btn btn-sm !px-3" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide key' : 'Show key'}>{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
             </span>
           </label>
           <p className="text-xs bg-parchment border-2 border-maroon rounded-lg px-3 py-2">
-            The key is stored only in this browser and sent only to the endpoint above. Anyone using this device could read it.
+            The key is stored only in this browser and sent only to {c.endpoint ? 'your endpoint' : PROVIDERS[c.provider] ? PROVIDERS[c.provider].label : 'the provider'}. Anyone using this device could read it.
             For shared use, put the key on a server-side proxy instead.
           </p>
-          <button className="btn btn-sm" onClick={runTest} disabled={!c.model || (test && test.state === 'busy')}>
+
+          <button type="button" className="text-sm font-bold underline inline-flex items-center gap-1" onClick={() => setAdvanced((a) => !a)} aria-expanded={advanced}>
+            Other providers & models {advanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          </button>
+          {advanced && (
+            <div className="space-y-3 rounded-xl border-2 border-maroon/50 p-3">
+              <label className="block text-sm font-bold">Provider
+                <select value={c.provider} onChange={(e) => set({ provider: e.target.value, model: '' })} className="mt-1 w-full h-11 px-3 rounded-lg border-[3px] border-maroon bg-white/70 font-normal">
+                  {Object.entries(PROVIDERS).map(([id, pr]) => <option key={id} value={id}>{pr.label}{id === DEFAULT_PROVIDER ? ' (recommended)' : ''}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-bold">Model
+                <input value={c.model} onChange={(e) => set({ model: e.target.value.trim() })} placeholder={p.model ? `${p.model} (default)` : p.modelHint} className="mt-1 w-full h-11 px-3 rounded-lg border-[3px] border-maroon bg-white/70 font-normal" autoComplete="off" spellCheck={false} />
+              </label>
+              <label className="block text-sm font-bold">Endpoint (optional)
+                <input value={c.endpoint} onChange={(e) => set({ endpoint: e.target.value.trim() })} placeholder={p.endpoint} className="mt-1 w-full h-11 px-3 rounded-lg border-[3px] border-maroon bg-white/70 font-normal" autoComplete="off" spellCheck={false} />
+                <span className="block text-xs font-normal opacity-70 mt-1">Leave empty for the provider default, or use a proxy URL, OpenRouter, or a local Ollama server.</span>
+              </label>
+            </div>
+          )}
+          <button className="btn btn-sm" onClick={runTest} disabled={!modelFor(c) || (test && test.state === 'busy')}>
             {test && test.state === 'busy' ? 'Testing…' : 'Test connection'}
           </button>
           {test && test.state !== 'busy' && (
@@ -318,6 +339,7 @@ export default function AdvisorDrawer({ g, A, onClose, onFocusTask, onOpen, seed
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState('chat');
   const [confirmClear, setConfirmClear] = useState(false);
+  const [settingsSeed, setSettingsSeed] = useState(null); // preset when opened from "Set up"
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
   const msgs = g.advisor.messages;
@@ -377,7 +399,7 @@ export default function AdvisorDrawer({ g, A, onClose, onFocusTask, onOpen, seed
               <h2 className="font-pixel text-[11px] sm:text-xs leading-relaxed" style={{ textShadow: '2px 2px 0 #4A1024' }}>ROYAL QUARTERMASTER</h2>
               <p className="text-sm font-bold opacity-95 flex items-center gap-1.5">
                 <span className={`w-2 h-2 rounded-full border border-maroon ${aiReady ? 'bg-mint' : 'bg-sun'}`} aria-hidden />
-                {aiReady ? `AI advisor · ${cfg.model}` : 'Built-in advisor · works offline'}
+                {aiReady ? `AI advisor · ${modelFor(cfg)}` : 'Built-in advisor · works offline'}
               </p>
             </div>
             <button className="btn btn-round !w-10 !h-10 text-maroon" onClick={() => setView(view === 'settings' ? 'chat' : 'settings')} aria-label="Advisor settings"><Settings size={18} strokeWidth={2.8} /></button>
@@ -388,10 +410,19 @@ export default function AdvisorDrawer({ g, A, onClose, onFocusTask, onOpen, seed
 
         {view === 'settings' ? (
           <div className="flex-1 overflow-y-auto">
-            <AdvisorSettings config={cfg} onBack={() => setView('chat')} onSave={(c) => { A.setAdvisorConfig(c); setView('chat'); }} />
+            <AdvisorSettings config={settingsSeed || cfg} onBack={() => { setSettingsSeed(null); setView('chat'); }}
+              onSave={(c) => { A.setAdvisorConfig(c); setSettingsSeed(null); setView('chat'); }} />
           </div>
         ) : (
           <>
+            {!aiReady && !cfg.hideAiTip && (
+              <div className="flex items-center gap-2 bg-mint border-b-[3px] border-maroon pl-3 pr-1.5 py-2 pt-6">
+                <Sparkles size={16} strokeWidth={3} className="shrink-0" />
+                <p className="flex-1 text-sm font-bold leading-snug">Want smarter sorting? Turn on free AI (Groq).</p>
+                <button className="btn btn-sm !min-h-[34px]" onClick={() => { setSettingsSeed({ ...cfg, mode: 'llm', provider: cfg.provider || DEFAULT_PROVIDER }); setView('settings'); }}>Set up</button>
+                <button className="p-1.5 opacity-60 hover:opacity-100" onClick={() => A.setAdvisorConfig({ hideAiTip: true })} aria-label="Hide this tip"><X size={14} strokeWidth={3} /></button>
+              </div>
+            )}
             <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 pt-7 pb-4 space-y-4 parchment-bg" aria-live="polite">
               {msgs.length === 0 && (
                 <div className="flex gap-2 items-start">

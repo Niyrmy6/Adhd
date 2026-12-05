@@ -45,9 +45,15 @@ Code lives in `src/agent/`:
 | `schema.js` | One response shape; validates everything an LLM returns |
 | `knowledge.js` | App guide used by both backends |
 
-**Connecting a model:** in the advisor, tap the gear, choose **AI model**, pick a provider, and enter
-a model id plus an API key (or an endpoint such as OpenRouter, a local Ollama server
-`http://localhost:11434/v1/chat/completions`, or your own proxy). XP and gold always come from the
+**Free AI (recommended):** the default AI is [Groq](https://console.groq.com) running
+`openai/gpt-oss-120b`. Groq's Free plan needs no card and allows about 1,000 requests a day
+([rate limits](https://console.groq.com/docs/rate-limits)). In the advisor, tap **Set up** (or the
+gear → **AI model**), create a key at [console.groq.com/keys](https://console.groq.com/keys), paste it
+and save. Requests use JSON mode and low reasoning effort, so replies stay fast.
+
+**Other models:** under **Other providers & models**, choose any OpenAI-compatible service or Anthropic
+and enter a model id plus an API key, or an endpoint such as OpenRouter, a local Ollama server
+`http://localhost:11434/v1/chat/completions`, or your own proxy. XP and gold always come from the
 app's tier table, never from the model. The key is stored in this browser only (`ironclad-llm-key`).
 On a shared or public deployment, use a server-side proxy so the key is never in the browser.
 

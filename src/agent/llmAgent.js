@@ -17,9 +17,28 @@ import { APP_RULES } from './knowledge';
 import { extractJson, normalizePlan } from './schema';
 
 export const PROVIDERS = {
-  openai: { label: 'OpenAI-compatible', endpoint: 'https://api.openai.com/v1/chat/completions', modelHint: 'e.g. gpt-4o-mini, or your provider’s model id' },
-  anthropic: { label: 'Anthropic', endpoint: 'https://api.anthropic.com/v1/messages', modelHint: 'e.g. a current Claude model id' },
+  // Recommended free option (checked Dec 2026): Groq's Free plan needs no card and gives
+  // openai/gpt-oss-120b 30 requests/min, 1,000 requests/day, 8K tokens/min.
+  // https://console.groq.com/docs/rate-limits
+  groq: {
+    label: 'Groq (free)',
+    endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+    model: 'openai/gpt-oss-120b',
+    modelHint: 'openai/gpt-oss-120b',
+    keyUrl: 'https://console.groq.com/keys',
+    free: true,
+    needsKey: true,
+    // gpt-oss is a reasoning model: keep thinking short and out of the reply.
+    extra: { reasoning_effort: 'low', include_reasoning: false },
+    tokenParam: 'max_completion_tokens',
+    maxTokens: 2500,
+  },
+  openai: { label: 'OpenAI-compatible (other)', endpoint: 'https://api.openai.com/v1/chat/completions', modelHint: 'e.g. gpt-4o-mini, or your provider’s model id' },
+  anthropic: { label: 'Anthropic', endpoint: 'https://api.anthropic.com/v1/messages', modelHint: 'e.g. a current Claude model id', needsKey: true },
 };
+export const DEFAULT_PROVIDER = 'groq';
+
+export const modelFor = (cfg) => (cfg && (cfg.model || (PROVIDERS[cfg.provider] && PROVIDERS[cfg.provider].model))) || '';
 
 const KEY_STORAGE = 'ironclad-llm-key';
 const TIMEOUT_MS = 45000;
@@ -29,7 +48,17 @@ export const apiKeyStore = {
   set(v) { try { v ? localStorage.setItem(KEY_STORAGE, v) : localStorage.removeItem(KEY_STORAGE); } catch { /* ignore */ } },
 };
 
-export const isLlmReady = (cfg) => !!(cfg && cfg.mode === 'llm' && cfg.model && (cfg.endpoint || PROVIDERS[cfg.provider]));
+/** Why AI mode can't run yet, or '' when it can. */
+export function llmMissing(cfg) {
+  if (!cfg || cfg.mode !== 'llm') return 'off';
+  const p = PROVIDERS[cfg.provider];
+  if (!p && !cfg.endpoint) return 'provider';
+  if (!modelFor(cfg)) return 'model';
+  // A custom endpoint may be a proxy that adds the key server-side.
+  if (p && p.needsKey && !cfg.endpoint && !apiKeyStore.get()) return 'key';
+  return '';
+}
+export const isLlmReady = (cfg) => llmMissing(cfg) === '';
 
 const RESPONSE_SHAPE = `{
   "reply": "2-4 short, warm sentences for the chat. Plain text; you may use **bold** and '- ' bullet lines.",
@@ -84,7 +113,9 @@ ${RESPONSE_SHAPE}`;
 
 async function request(cfg, system, messages, signal) {
   const key = apiKeyStore.get();
-  const endpoint = cfg.endpoint || PROVIDERS[cfg.provider].endpoint;
+  const p = PROVIDERS[cfg.provider] || PROVIDERS.openai;
+  const endpoint = cfg.endpoint || p.endpoint;
+  const model = modelFor(cfg);
 
   if (cfg.provider === 'anthropic') {
     const headers = { 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' };
@@ -95,7 +126,7 @@ async function request(cfg, system, messages, signal) {
     }
     const res = await fetch(endpoint, {
       method: 'POST', headers, signal,
-      body: JSON.stringify({ model: cfg.model, max_tokens: 1800, temperature: 0.4, system, messages }),
+      body: JSON.stringify({ model, max_tokens: 1800, temperature: 0.4, system, messages }),
     });
     if (!res.ok) throw httpError(res.status, await res.text());
     const data = await res.json();
@@ -105,14 +136,18 @@ async function request(cfg, system, messages, signal) {
   const headers = { 'Content-Type': 'application/json' };
   if (key) headers.Authorization = `Bearer ${key}`;
   const body = {
-    model: cfg.model, temperature: 0.4, max_tokens: 1800,
+    model, temperature: 0.4,
+    [p.tokenParam || 'max_tokens']: p.maxTokens || 1800,
     messages: [{ role: 'system', content: system }, ...messages],
+    ...(cfg.endpoint ? {} : p.extra), // provider-specific knobs only for the provider's own endpoint
   };
   if (cfg.jsonMode !== false) body.response_format = { type: 'json_object' };
   let res = await fetch(endpoint, { method: 'POST', headers, signal, body: JSON.stringify(body) });
-  // Some compatible servers reject response_format; retry once without it.
-  if (res.status === 400 && body.response_format) {
+  // Some servers reject response_format or extra knobs (or fail strict JSON validation);
+  // retry once with a plain request. The prompt still asks for JSON.
+  if (res.status === 400 && (body.response_format || p.extra)) {
     delete body.response_format;
+    Object.keys(p.extra || {}).forEach((k) => delete body[k]);
     res = await fetch(endpoint, { method: 'POST', headers, signal, body: JSON.stringify(body) });
   }
   if (!res.ok) throw httpError(res.status, await res.text());
@@ -128,7 +163,7 @@ function httpError(status, body) {
     401: 'the API key was not accepted',
     403: 'access was refused for this key or model',
     404: 'the endpoint or model was not found',
-    429: 'the rate limit or credit balance was reached',
+    429: 'the free plan’s rate limit was reached, so try again in a minute',
   }[status] || `the server answered ${status}`;
   const e = new Error(friendly + (detail ? `: ${String(detail).slice(0, 160)}` : ''));
   e.status = status;

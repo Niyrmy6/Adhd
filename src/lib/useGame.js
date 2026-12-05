@@ -32,7 +32,12 @@ function load() {
         shield,
         advisor: {
           messages: (s.advisor && s.advisor.messages) || [],
-          config: { ...base.advisor.config, ...(s.advisor && s.advisor.config) },
+          config: (() => {
+            const c = { ...base.advisor.config, ...(s.advisor && s.advisor.config) };
+            // Untouched configs from before the free default existed move to Groq.
+            if (c.provider === 'openai' && !c.model && !c.endpoint) c.provider = 'groq';
+            return c;
+          })(),
         },
         // v1 saves: count past victories so the world starts with the right number of allies
         stats: s.stats || { tasksDone: (s.history || []).filter((h) => h.kind === 'task').length },
