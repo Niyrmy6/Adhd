@@ -190,6 +190,11 @@ export function initialState() {
       },
     ],
     shield: initialShield(),
+    advisor: {
+      messages: [],
+      // provider 'groq' + empty model = the free default (openai/gpt-oss-120b); see agent/llmAgent.js
+      config: { mode: 'local', provider: 'groq', endpoint: '', model: '' },
+    },
     settings: { sound: true, calm: false, focusMinutes: 25, proofTiers: ['boss'] },
   };
 }
