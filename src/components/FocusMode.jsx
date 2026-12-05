@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Pause, Play, RotateCcw, Shuffle, Swords, Coffee } from 'lucide-react';
+import { Camera, Check, Pause, RotateCcw, Shuffle, Swords, Coffee } from 'lucide-react';
 import { STEP_REWARD, TIERS } from '../lib/data';
 import { RewardChips, TierBadge } from './ui';
 
@@ -40,7 +40,7 @@ const fmt = (ms) => {
 const BREAK_MIN = 5;
 const PRESETS = [5, 15, 25, 50];
 
-export default function FocusMode({ tasks, preferredId, defaultMinutes, onComplete, onStep, onFocusDone, onTimerEnd }) {
+export default function FocusMode({ tasks, preferredId, defaultMinutes, onComplete, onStep, onFocusDone, onTimerEnd, onRunningChange }) {
   const [skip, setSkip] = useState(0);
   const [preset, setPreset] = useState(defaultMinutes || 25);
   const [mode, setMode] = useState('focus');
@@ -55,6 +55,10 @@ export default function FocusMode({ tasks, preferredId, defaultMinutes, onComple
 
   useEffect(() => { if (!running) setRemaining(total); }, [total]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setSkip(0); }, [preferredId]);
+  // Tell the app when a focus session is live (drives the Focus Shield and tab sentry).
+  const live = running && mode === 'focus';
+  useEffect(() => { if (onRunningChange) onRunningChange(live); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onRunningChange && onRunningChange(false), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!running) return undefined;
@@ -142,7 +146,8 @@ export default function FocusMode({ tasks, preferredId, defaultMinutes, onComple
 
       <div className="flex flex-col sm:flex-row gap-3">
         <button className="btn btn-mint flex-1 !min-h-[56px] text-lg" onClick={(e) => { onComplete(quest.id, posOf(e)); setSkip(0); }}>
-          <Check size={24} strokeWidth={4} /> Victory! Claim reward
+          {quest.proof ? <Camera size={22} strokeWidth={3} /> : <Check size={24} strokeWidth={4} />}
+          {quest.proof ? 'Show proof & claim' : 'Victory! Claim reward'}
         </button>
         {ordered.length > 1 && (
           <button className="btn" onClick={() => setSkip((s) => s + 1)}><Shuffle size={18} strokeWidth={3} /> Pick another quest</button>

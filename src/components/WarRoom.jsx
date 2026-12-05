@@ -1,6 +1,7 @@
 import React from 'react';
 import { Check, ChevronRight, Clock, Coins, Flame, Heart, ListTree, Star, Swords } from 'lucide-react';
 import { dayKey, xpNeeded } from '../lib/data';
+import { WarLog } from './Proof';
 
 const CX = 190, CY = 196;
 const polar = (r, p) => {
@@ -57,7 +58,7 @@ const Row = ({ color, icon: Icon, label, value }) => (
   </li>
 );
 
-export default function WarRoom({ g }) {
+export default function WarRoom({ g, onDeleteLog }) {
   const today = dayKey();
   const todays = g.history.filter((h) => dayKey(h.t) === today);
   const tasksToday = todays.filter((h) => h.kind === 'task').length;
@@ -103,6 +104,8 @@ export default function WarRoom({ g }) {
           <Row color="#B9A0E0" icon={ListTree} label="Micro-steps cleared" value={wk.steps} />
         </ul>
       </section>
+
+      <WarLog log={g.warLog} onDelete={onDeleteLog} />
     </div>
   );
 }

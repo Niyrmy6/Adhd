@@ -1,9 +1,9 @@
 import React from 'react';
-import { Flame, Heart, Settings, Star, Volume2, VolumeX } from 'lucide-react';
+import { Flame, Heart, Lock, LockOpen, Settings, Star, Volume2, VolumeX } from 'lucide-react';
 import { CLASSES, MESSAGES, rankFor, xpNeeded } from '../lib/data';
 import { Avatar, Bar, Coin, Pet } from './ui';
 
-export default function Header({ g, onSettings, onToggleSound }) {
+export default function Header({ g, onSettings, onToggleSound, shield, onShield }) {
   const need = xpNeeded(g.level);
   const lowVigor = g.hp < 25;
 
@@ -63,7 +63,14 @@ export default function Header({ g, onSettings, onToggleSound }) {
               <div className="font-bold text-lg leading-tight">{g.hero.name}</div>
               <div className="text-sm opacity-75">{rankFor(g.level)} · {CLASSES.find((c) => c.id === g.hero.cls)?.name}</div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              {shield && shield.enabled && (
+                <button className="chip cursor-pointer" style={{ background: shield.lockedNow ? '#F59BB8' : '#A6DDB0' }} onClick={onShield}
+                  title="Focus Shield status">
+                  {shield.lockedNow ? <Lock size={13} strokeWidth={3} /> : <LockOpen size={13} strokeWidth={3} />}
+                  {shield.lockedNow ? `Siege ${Math.min(shield.progress, shield.goal)}/${shield.goal}` : 'Siege lifted'}
+                </button>
+              )}
               <span className="chip" style={{ background: '#FFB27D' }} title="Streak. Missed days are forgiven, so it never snaps back to zero.">
                 <Flame size={14} strokeWidth={3} /> {g.streak.count}-day streak
               </span>

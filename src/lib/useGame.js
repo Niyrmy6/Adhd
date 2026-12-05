@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  FOCUS_REWARD, LEVEL_UP_GOLD, STEP_REWARD, STEP_TEMPLATE, TIERS,
+  FOCUS_REWARD, LEVEL_UP_GOLD, PASS, STEP_REWARD, STEP_TEMPLATE, TIERS,
   dayKey, daysBetween, initialState, uid, xpNeeded,
 } from './data';
+import { proofStore } from './proofStore';
 
 const KEY = 'ironclad-quest-v1';
 const clamp = (n, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, n));
@@ -19,12 +20,19 @@ function load() {
     const raw = localStorage.getItem(KEY);
     if (raw) {
       const s = JSON.parse(raw);
+      const shield = { ...base.shield, ...s.shield };
+      shield.passes = { ...base.shield.passes, ...(s.shield && s.shield.passes) };
       return rollDay({
         ...base, ...s,
+        version: base.version,
         hero: { ...base.hero, ...s.hero },
         settings: { ...base.settings, ...s.settings },
         inventory: { ...base.inventory, ...s.inventory },
         streak: { ...base.streak, ...s.streak },
+        shield,
+        // v1 saves: count past victories so the world starts with the right number of allies
+        stats: s.stats || { tasksDone: (s.history || []).filter((h) => h.kind === 'task').length },
+        tasks: (s.tasks || []).map((t) => ({ proof: false, ...t })),
       });
     }
   } catch { /* corrupted save: fall back to a fresh one */ }
@@ -79,18 +87,27 @@ export function useGame(onEvent) {
   const A = {
     addTasks(titles, tier = 'skirmish') {
       const s = cur();
+      const proof = (s.settings.proofTiers || []).includes(tier);
       const items = titles.map((t) => t.trim()).filter(Boolean).map((title) => ({
-        id: uid(), title, tier, done: false, createdAt: Date.now(), steps: [],
+        id: uid(), title, tier, done: false, createdAt: Date.now(), steps: [], proof,
       }));
       if (!items.length) return;
       commit({ ...s, tasks: [...items, ...s.tasks] });
       emit({ type: 'added', count: items.length });
     },
 
-    completeTask(id, pos) {
+    /**
+     * Quests flagged with `proof` are only rewarded once a photo is supplied.
+     * Without one, this asks the UI to open the Quest Proof camera instead.
+     */
+    completeTask(id, pos, proof) {
       const s = cur();
       const t = s.tasks.find((x) => x.id === id);
       if (!t || t.done) return;
+      if (t.proof && !(proof && proof.image)) {
+        emit({ type: 'needProof', task: t, pos });
+        return;
+      }
       const tier = TIERS[t.tier];
       const { state, leveled, welcomeBack } = award(s, {
         xp: tier.xp, gold: tier.gold, hp: -tier.cost, kind: 'task', tier: t.tier,
@@ -98,8 +115,30 @@ export function useGame(onEvent) {
       state.tasks = state.tasks.map((x) =>
         x.id === id ? { ...x, done: true, doneAt: Date.now(), steps: x.steps.map((st) => ({ ...st, done: true })) } : x
       );
+      state.stats = { ...state.stats, tasksDone: (state.stats.tasksDone || 0) + 1 };
+      let photoSaved = false;
+      if (proof && proof.image) {
+        const logId = uid();
+        photoSaved = proofStore.put(logId, proof.image);
+        state.warLog = [
+          { id: logId, taskId: t.id, title: t.title, tier: t.tier, t: Date.now(), xp: tier.xp, gold: tier.gold, hasImage: photoSaved },
+          ...state.warLog,
+        ].slice(0, 200);
+      }
       commit(state);
-      emit({ type: 'complete', task: t, tier: t.tier, xp: tier.xp, gold: tier.gold, leveled, welcomeBack, pos, level: state.level });
+      emit({
+        type: 'complete', task: t, tier: t.tier, xp: tier.xp, gold: tier.gold, leveled, welcomeBack, pos,
+        level: state.level, proof: !!proof, photoSaved,
+      });
+    },
+    toggleProof(id) {
+      const s = cur();
+      commit({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, proof: !t.proof } : t)) });
+    },
+    deleteLog(id) {
+      const s = cur();
+      proofStore.remove(id);
+      commit({ ...s, warLog: s.warLog.filter((l) => l.id !== id) });
     },
 
     deleteTask(id) { const s = cur(); commit({ ...s, tasks: s.tasks.filter((t) => t.id !== id) }); },
@@ -190,8 +229,44 @@ export function useGame(onEvent) {
     },
     rest() { const s = cur(); commit({ ...s, hp: clamp(s.hp + 20) }); emit({ type: 'rest' }); },
 
+    /* ----- Focus Shield ----- */
+    setShield(patch) { const s = cur(); commit({ ...s, shield: { ...s.shield, ...patch } }); },
+    addApp(app) {
+      if (!app.name || !app.name.trim()) return;
+      const s = cur();
+      const next = { id: uid(), name: app.name.trim(), category: app.category || 'other', target: (app.target || '').trim() };
+      commit({ ...s, shield: { ...s.shield, apps: [...s.shield.apps, next] } });
+    },
+    removeApp(id) {
+      const s = cur();
+      commit({ ...s, shield: { ...s.shield, apps: s.shield.apps.filter((a) => a.id !== id) } });
+    },
+    /** Emergency "parley": a short, paid, limited unlock so the shield never feels like a trap. */
+    buyPass() {
+      const s = cur();
+      const today = dayKey();
+      const used = s.shield.passes.day === today ? s.shield.passes.used : 0;
+      if (used >= PASS.perDay) return emit({ type: 'error', msg: 'No parleys left today. The siege lifts at midnight or when your goal is met.' });
+      if (s.gold < PASS.cost) return emit({ type: 'error', msg: `A parley costs ${PASS.cost} gold. ${PASS.cost - s.gold} more to go.` });
+      const until = Date.now() + PASS.minutes * 60000;
+      commit({ ...s, gold: s.gold - PASS.cost, shield: { ...s.shield, passes: { day: today, used: used + 1, until } } });
+      emit({ type: 'pass', until, minutes: PASS.minutes });
+    },
+    endPass() {
+      const s = cur();
+      commit({ ...s, shield: { ...s.shield, passes: { ...s.shield.passes, until: 0 } } });
+    },
+    logLeave(ms) {
+      const s = cur();
+      commit({ ...s, shield: { ...s.shield, leaves: [...s.shield.leaves, { t: Date.now(), ms }].slice(-50) } });
+    },
+
     setSettings(patch) { const s = cur(); commit({ ...s, settings: { ...s.settings, ...patch } }); },
-    reset() { try { localStorage.removeItem(KEY); } catch { /* ignore */ } commit({ ...initialState(), onboarded: false }); },
+    reset() {
+      try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+      proofStore.clear();
+      commit({ ...initialState(), onboarded: false });
+    },
   };
 
   return { g, A };

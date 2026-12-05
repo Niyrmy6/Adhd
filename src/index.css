@@ -111,10 +111,53 @@ button { font-family: inherit; }
 @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 .shake { animation: shake 0.25s steps(4); }
 
+/* ---------- Kingdom map ---------- */
+.bld { cursor: pointer; outline: none; }
+.bld:hover > g, .bld:focus-visible > g { filter: brightness(1.08) drop-shadow(0 0 1.2px #ffc24b); }
+.bld:focus-visible > rect:first-child { stroke: #4a1024; stroke-width: 0.8; stroke-dasharray: 2 1; }
+@keyframes walk { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2px); } }
+.walk { animation: walk 0.28s steps(2) infinite; }
+@keyframes patrol { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(var(--d, 8px)); } }
+.patrol { animation: patrol 7s steps(14) infinite; }
+@keyframes flicker { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.flameA { animation: flicker 0.6s steps(2) infinite; }
+.flameB { animation: flicker 0.6s steps(2) infinite reverse; }
+@keyframes shimmer { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+.shimmer { animation: shimmer 2.4s steps(3) infinite; }
+@keyframes drift { from { transform: translateX(0); } to { transform: translateX(240px); } }
+.drift { animation: drift 48s linear infinite; }
+.drift-slow { animation-duration: 75s; animation-delay: -30s; }
+
+/* ---------- Quest Proof ---------- */
+@keyframes stamp {
+  0% { transform: scale(2.6) rotate(-28deg); opacity: 0; }
+  55% { transform: scale(0.9) rotate(-10deg); opacity: 1; }
+  75% { transform: scale(1.06) rotate(-12deg); }
+  100% { transform: scale(1) rotate(-12deg); opacity: 1; }
+}
+.stamp { animation: stamp 0.55s steps(8) both; filter: drop-shadow(3px 4px 0 rgba(42, 12, 24, 0.45)); }
+
+/* ---------- Royal Lockdown ---------- */
+.siege-bg {
+  background-color: #4a1024;
+  background-image:
+    linear-gradient(rgba(0, 0, 0, 0.18) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.18) 2px, transparent 2px);
+  background-size: 32px 16px, 32px 32px;
+}
+.portcullis {
+  position: fixed; inset: 0; pointer-events: none;
+  background-image:
+    repeating-linear-gradient(90deg, transparent 0 34px, rgba(207, 216, 227, 0.22) 34px 40px),
+    repeating-linear-gradient(0deg, transparent 0 46px, rgba(207, 216, 227, 0.16) 46px 52px);
+  animation: portcullis 0.7s steps(7) both;
+}
+@keyframes portcullis { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+
 /* Calm mode and OS-level reduced motion: no continuous movement, no particles */
-.calm .bob, .calm .bob-slow, .calm .sandfall { animation: none; }
+.calm .bob, .calm .bob-slow, .calm .sandfall, .calm .patrol, .calm .shimmer, .calm .drift, .calm .walk { animation: none; }
 .calm .spark { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .bob, .bob-slow, .sandfall, .pop, .slidein { animation: none; }
+  .bob, .bob-slow, .sandfall, .pop, .slidein, .patrol, .shimmer, .drift, .walk, .portcullis, .flameA, .flameB { animation: none; }
   .spark { display: none; }
 }
