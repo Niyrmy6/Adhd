@@ -30,6 +30,10 @@ function load() {
         inventory: { ...base.inventory, ...s.inventory },
         streak: { ...base.streak, ...s.streak },
         shield,
+        advisor: {
+          messages: (s.advisor && s.advisor.messages) || [],
+          config: { ...base.advisor.config, ...(s.advisor && s.advisor.config) },
+        },
         // v1 saves: count past victories so the world starts with the right number of allies
         stats: s.stats || { tasksDone: (s.history || []).filter((h) => h.kind === 'task').length },
         tasks: (s.tasks || []).map((t) => ({ proof: false, ...t })),
@@ -131,6 +135,40 @@ export function useGame(onEvent) {
         level: state.level, proof: !!proof, photoSaved,
       });
     },
+    /* ----- Quartermaster ----- */
+    /**
+     * Insert advisor-planned quests (with steps, tier, proof, focus length) onto the board,
+     * in the recommended order at the top. Returns { [plannedKey]: newTaskId }.
+     */
+    addPlannedQuests(planned) {
+      const s = cur();
+      const ids = {};
+      const items = planned.filter((q) => q && q.title).map((q) => {
+        const id = uid();
+        ids[q.key] = id;
+        return {
+          id, title: q.title, tier: TIERS[q.tier] ? q.tier : 'campaign', done: false, createdAt: Date.now(),
+          steps: (q.steps || []).map((text) => ({ id: uid(), text, done: false, rewarded: false })),
+          proof: !!q.proof, focusMinutes: q.focusMinutes || null, fromAdvisor: true,
+        };
+      });
+      if (!items.length) return ids;
+      commit({ ...s, tasks: [...items, ...s.tasks] });
+      emit({ type: 'added', count: items.length, source: 'advisor' });
+      return ids;
+    },
+    advisorPush(message) {
+      const s = cur();
+      commit({ ...s, advisor: { ...s.advisor, messages: [...s.advisor.messages, message].slice(-40) } });
+    },
+    /** Patch one message; `fn` receives the old message and returns the new one. */
+    advisorUpdate(id, fn) {
+      const s = cur();
+      commit({ ...s, advisor: { ...s.advisor, messages: s.advisor.messages.map((m) => (m.id === id ? fn(m) : m)) } });
+    },
+    advisorClear() { const s = cur(); commit({ ...s, advisor: { ...s.advisor, messages: [] } }); },
+    setAdvisorConfig(patch) { const s = cur(); commit({ ...s, advisor: { ...s.advisor, config: { ...s.advisor.config, ...patch } } }); },
+
     toggleProof(id) {
       const s = cur();
       commit({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, proof: !t.proof } : t)) });
@@ -263,7 +301,7 @@ export function useGame(onEvent) {
 
     setSettings(patch) { const s = cur(); commit({ ...s, settings: { ...s.settings, ...patch } }); },
     reset() {
-      try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+      try { localStorage.removeItem(KEY); localStorage.removeItem('ironclad-llm-key'); } catch { /* ignore */ }
       proofStore.clear();
       commit({ ...initialState(), onboarded: false });
     },

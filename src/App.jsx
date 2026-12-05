@@ -17,6 +17,7 @@ import { LevelUpModal, ReturnModal, SettingsModal } from './components/Modals';
 import { Banner, FxLayer, makeBurst } from './components/Effects';
 import { useAppBlocker } from './services/appBlocker/useAppBlocker';
 import { useTabGuard } from './services/useTabGuard';
+import AdvisorDrawer, { Astrolabe } from './components/Advisor';
 
 const TABS = [
   { id: 'quests', label: 'QUESTS', icon: Swords },
@@ -47,6 +48,8 @@ export default function App() {
   const [proofReq, setProofReq] = useState(null); // { task, pos }
   const [siege, setSiege] = useState(null); // { app } when the lockdown screen is open
   const [returnMs, setReturnMs] = useState(0);
+  const [advisorOpen, setAdvisorOpen] = useState(false);
+  const [advisorSeed, setAdvisorSeed] = useState(null); // { id, text } sent on open
   const [, forceTick] = useState(0);
   const bannerTimer = useRef();
   const calmRef = useRef(false);
@@ -80,7 +83,8 @@ export default function App() {
     switch (e.type) {
       case 'added':
         sfx.add();
-        say(e.count > 1 ? `${e.count} quests logged` : 'Quest logged', 'Captured. Your brain can let it go now.');
+        if (e.source === 'advisor') say(e.count > 1 ? `${e.count} quests added to the board` : 'Quest added to the board', 'Orders received from the Quartermaster.');
+        else say(e.count > 1 ? `${e.count} quests logged` : 'Quest logged', 'Captured. Your brain can let it go now.');
         break;
       case 'needProof':
         sfx.click();
@@ -216,7 +220,11 @@ export default function App() {
         <div className="max-w-xl lg:max-w-2xl mx-auto space-y-5">
           {tab === 'quests' && (
             <>
-              <QuickCapture onAdd={A.addTasks} focusMode={focusMode} />
+              <QuickCapture
+                onAdd={A.addTasks}
+                focusMode={focusMode}
+                onSort={(text) => { setAdvisorSeed(text.trim() ? { id: uid(), text } : null); setAdvisorOpen(true); }}
+              />
 
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <button
@@ -294,6 +302,27 @@ export default function App() {
           })}
         </div>
       </nav>
+
+      {/* Quartermaster launcher */}
+      {!advisorOpen && (
+        <button
+          className="qm-fab fixed z-30 right-4 bottom-[100px] h-14 pl-2 pr-4 rounded-full border-[3px] border-maroon bg-sun flex items-center gap-2 font-bold active:translate-y-0.5 transition-transform"
+          onClick={() => { sfx.click(); setAdvisorSeed(null); setAdvisorOpen(true); }}
+          aria-label="Open the Royal Quartermaster advisor"
+        >
+          <Astrolabe size={38} className="bob-slow" />
+          <span className="hidden sm:inline">Quartermaster</span>
+          <span className="sm:hidden font-silk text-[10px]">ADVISOR</span>
+        </button>
+      )}
+      {advisorOpen && (
+        <AdvisorDrawer
+          g={g} A={A} seed={advisorSeed}
+          onClose={() => setAdvisorOpen(false)}
+          onFocusTask={(id) => { setAdvisorOpen(false); startFocus(id); }}
+          onOpen={(target) => { setAdvisorOpen(false); go(target); }}
+        />
+      )}
 
       <Banner banner={banner} />
       <FxLayer items={fx} />

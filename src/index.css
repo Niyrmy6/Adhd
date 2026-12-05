@@ -154,10 +154,24 @@ button { font-family: inherit; }
 }
 @keyframes portcullis { from { transform: translateY(-100%); } to { transform: translateY(0); } }
 
+/* ---------- Quartermaster ---------- */
+@keyframes slideLeft { from { transform: translateX(40px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.slide-left { animation: slideLeft 0.25s steps(5) both; }
+.parchment-bg {
+  background-color: #fbebc8;
+  background-image: radial-gradient(rgba(139, 90, 43, 0.1) 1px, transparent 1px);
+  background-size: 7px 7px;
+}
+@keyframes typing { 0%, 100% { transform: translateY(0); opacity: 0.4; } 50% { transform: translateY(-3px); opacity: 1; } }
+.typing-dot { width: 6px; height: 6px; background: #4a1024; animation: typing 0.9s steps(3) infinite; }
+@keyframes quill { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg) translateX(2px); } }
+.quill { animation: quill 0.6s steps(3) infinite; transform-origin: bottom left; }
+.qm-fab { box-shadow: 0 4px 0 #4a1024, 0 0 0 3px #fff5e1, 0 0 0 6px #d9a441; }
+
 /* Calm mode and OS-level reduced motion: no continuous movement, no particles */
-.calm .bob, .calm .bob-slow, .calm .sandfall, .calm .patrol, .calm .shimmer, .calm .drift, .calm .walk { animation: none; }
+.calm .bob, .calm .bob-slow, .calm .sandfall, .calm .patrol, .calm .shimmer, .calm .drift, .calm .walk, .calm .quill, .calm .typing-dot { animation: none; }
 .calm .spark { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .bob, .bob-slow, .sandfall, .pop, .slidein, .patrol, .shimmer, .drift, .walk, .portcullis, .flameA, .flameB { animation: none; }
+  .bob, .bob-slow, .sandfall, .pop, .slidein, .patrol, .shimmer, .drift, .walk, .portcullis, .flameA, .flameB, .slide-left, .quill, .typing-dot { animation: none; }
   .spark { display: none; }
 }

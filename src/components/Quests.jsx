@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Camera, ChevronDown, ChevronUp, Crosshair, ListTree, Plus, Sparkles, Trash2, Check, X } from 'lucide-react';
+import { Camera, ChevronDown, ChevronUp, Crosshair, Feather, Hourglass, ListTree, Plus, Sparkles, Trash2, Check, X } from 'lucide-react';
 import { STEP_REWARD, TIERS, TIER_ORDER } from '../lib/data';
 import { RewardChips, TierBadge } from './ui';
 
@@ -9,7 +9,7 @@ const posOf = (e) => {
 };
 
 /* ---------- Zero-friction quick capture ---------- */
-export function QuickCapture({ onAdd, focusMode }) {
+export function QuickCapture({ onAdd, focusMode, onSort }) {
   const [text, setText] = useState('');
   const [tier, setTier] = useState('skirmish');
 
@@ -62,7 +62,15 @@ export function QuickCapture({ onAdd, focusMode }) {
           );
         })}
       </div>
-      <p className="text-xs opacity-60 mt-2">Tip: paste a whole list and each line becomes its own quest.</p>
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+        <p className="text-xs opacity-60">Tip: paste a whole list and each line becomes its own quest.</p>
+        {onSort && (
+          <button type="button" className="btn btn-sm" onClick={() => { onSort(text); setText(''); }}
+            title="Let the Quartermaster sort a messy list into tagged quests">
+            <Feather size={16} strokeWidth={3} /> {text.trim() ? 'Sort it for me' : 'Ask the Quartermaster'}
+          </button>
+        )}
+      </div>
     </form>
   );
 }
@@ -139,6 +147,7 @@ function TaskCard({ task, api, onComplete, onStep, onFocus }) {
             <RewardChips xp={tier.xp} gold={tier.gold} />
             {task.steps.length > 0 && <span className="chip" style={{ background: '#D9F0FF' }}><ListTree size={12} /> {done}/{task.steps.length}</span>}
             {task.proof && <span className="chip" style={{ background: '#E8DDF7' }}><Camera size={12} strokeWidth={3} /> Proof required</span>}
+            {task.focusMinutes && <span className="chip" style={{ background: '#D9F0FF' }} title="Suggested Focus Mode session"><Hourglass size={12} strokeWidth={3} /> {task.focusMinutes}m</span>}
           </div>
         </div>
       </div>

@@ -190,6 +190,10 @@ export function initialState() {
       },
     ],
     shield: initialShield(),
+    advisor: {
+      messages: [],
+      config: { mode: 'local', provider: 'openai', endpoint: '', model: '' },
+    },
     settings: { sound: true, calm: false, focusMinutes: 25, proofTiers: ['boss'] },
   };
 }

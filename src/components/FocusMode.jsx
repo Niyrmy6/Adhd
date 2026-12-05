@@ -55,6 +55,11 @@ export default function FocusMode({ tasks, preferredId, defaultMinutes, onComple
 
   useEffect(() => { if (!running) setRemaining(total); }, [total]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setSkip(0); }, [preferredId]);
+  // A quest can carry its own suggested session length (set by the Quartermaster).
+  const questId = quest && quest.id;
+  useEffect(() => {
+    if (!running && mode === 'focus' && quest) setPreset(quest.focusMinutes || defaultMinutes || 25);
+  }, [questId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Tell the app when a focus session is live (drives the Focus Shield and tab sentry).
   const live = running && mode === 'focus';
   useEffect(() => { if (onRunningChange) onRunningChange(live); }, [live]); // eslint-disable-line react-hooks/exhaustive-deps
